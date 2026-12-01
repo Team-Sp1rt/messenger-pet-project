@@ -258,7 +258,7 @@ class WebSocketIntegrationTest {
                 "Message"
         );
 
-        messenger.backend.dtos.Message oldMessage =
+        messenger.backend.dtos.MessageDto oldMessage =
                 messagesRepository.insertNewMessageReturnsMessage(newMessage);
 
         StompSession session = connect(data.token());
@@ -311,7 +311,7 @@ class WebSocketIntegrationTest {
                 "Message"
         );
 
-        messenger.backend.dtos.Message oldMessage =
+        messenger.backend.dtos.MessageDto oldMessage =
                 messagesRepository.insertNewMessageReturnsMessage(newMessage);
 
         StompSession session = connect(data.token());
