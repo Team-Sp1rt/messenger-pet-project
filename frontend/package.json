@@ -12,6 +12,8 @@
   "dependencies": {
     "@stomp/stompjs": "^7.3.0",
     "imask": "^7.6.1",
+    "linkify-react": "^4.4.0",
+    "linkifyjs": "^4.4.0",
     "lucide-react": "^1.31.0",
     "react": "^19.2.7",
     "react-datepicker": "^9.1.0",

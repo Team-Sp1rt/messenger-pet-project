@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import ContextMenu, { type ContextMenuItem } from './ContextMenu'
 import { Copy, Pencil, Trash2 } from 'lucide-react';
 import DeleteMessageModal from './DeleteMessagesModal';
+import Linkify from "linkify-react";
 
 interface MessagesListProps {
     chatId: string,
@@ -174,7 +175,9 @@ function MessagesList({ chatId, messages, hasMore, isLoadingOlder, onLoadMore, o
                         onContextMenu={(e) => handleContextMenu(e, message)}
                     >
                         <div className={`${styles.bubble} ${message.isOwn ? styles.bubbleOwn : styles.bubbleOther}`}>
-                            {message.content}
+                            <Linkify options={{ target: '_blank', rel: 'noopener noreferrer', className: message.isOwn ? styles.linkOwn : styles.linkOther }}>
+                                {message.content}
+                            </Linkify>
                             <span className={styles.bubbleTime}>{message.time}</span>
                         </div>
                     </div>
