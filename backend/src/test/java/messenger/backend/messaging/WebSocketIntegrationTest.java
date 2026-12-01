@@ -5,7 +5,6 @@ import messenger.backend.dtos.*;
 import messenger.backend.dtos.requests.EditMessageRequest;
 import messenger.backend.dtos.requests.SendMessageRequest;
 import messenger.backend.exceptions.repostitories.NoSuchMessageException;
-import messenger.backend.generated.model.Chat;
 import messenger.backend.generated.model.Message;
 import messenger.backend.repositories.*;
 import messenger.backend.services.JwtService;
@@ -41,13 +40,14 @@ import java.time.Instant;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
 class WebSocketIntegrationTest {
+
+    private record TestData(User user, Long chatId, String token) {}
 
     @Container
     static PostgreSQLContainer postgres =
@@ -201,214 +201,167 @@ class WebSocketIntegrationTest {
 
 
     @Test
-    public void sendMessage_validRequest_savesMessageAndPublishesEvent() throws ExecutionException, InterruptedException, TimeoutException, SQLException, NoSuchMessageException {
-        Long userId = authorisationRepository.insertNewAuthorisationReturnsUserID("User3", "333");
+    public void sendMessage_validRequest_savesMessageAndPublishesEvent()
+            throws Exception {
 
-        User user = new User(userId, "User3", "woman", LocalDate.of(2003, 1, 25));
+        TestData data = createTestData("User3");
 
-        userRepository.insertNewUser(user);
+        StompSession session = connect(data.token());
 
-        Long chatId = chatsRepository.insertNewChatReturnsChatID();
+        try {
+            CompletableFuture<MessageChangedEvent> received = subscribe(
+                    session,
+                    data.chatId(),
+                    data.token(),
+                    MessageChangedEvent.class
+            );
 
-        chatMembersRepository.insertNewChatMember(chatId, user.id());
+            StompHeaders sendHeaders = createSendHeaders(
+                    "/app/chats/" + data.chatId() + "/messages",
+                    data.token()
+            );
 
-        String token = jwtService.generateAccessToken(
-                user.id(),
-                user.username()
-        );
+            session.send(
+                    sendHeaders,
+                    new SendMessageRequest("Successful test")
+            );
 
-        StompHeaders connectHeaders = new StompHeaders();
-        connectHeaders.add(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+            MessageChangedEvent event = received.get(5, TimeUnit.SECONDS);
 
-        String url = "ws://localhost:" + port + "/ws";
+            assertEquals(ChatEventType.MESSAGE_CREATED, event.type());
 
-        StompSession session = stompClient.connectAsync(
-                url,
-                new WebSocketHttpHeaders(),
-                connectHeaders,
-                new StompSessionHandlerAdapter() {},
-                new Object[0]
-        ).get(5, TimeUnit.SECONDS);
+            Message message = event.message();
 
-        CompletableFuture<MessageChangedEvent> received =
-                new CompletableFuture<>();
+            assertEquals("Successful test", message.getContent());
+            assertEquals(data.chatId(), message.getChatId());
+            assertEquals(data.user().id(), message.getUserId());
 
-        StompHeaders subscribeHeaders = new StompHeaders();
+            Long savedUserId = messagesRepository
+                    .getUserIDByMessageID(message.getId());
 
-        subscribeHeaders.setDestination(
-                "/topic/chats/" + chatId + "/events"
-        );
-
-        subscribeHeaders.add(
-                HttpHeaders.AUTHORIZATION,
-                "Bearer " + token
-        );
-
-        session.subscribe(
-                subscribeHeaders,
-                new StompFrameHandler() {
-
-                    @Override
-                    public @NotNull Type getPayloadType(@NotNull StompHeaders headers) {
-                        return MessageChangedEvent.class;
-                    }
-
-                    @Override
-                    public void handleFrame(
-                            @NotNull StompHeaders headers,
-                            Object payload) {
-
-                        received.complete(
-                                (MessageChangedEvent) payload
-                        );
-                    }
-                }
-        );
-
-        StompHeaders sendHeaders = new StompHeaders();
-
-        sendHeaders.setDestination(
-                "/app/chats/" + chatId + "/messages"
-        );
-
-        sendHeaders.add(
-                HttpHeaders.AUTHORIZATION,
-                "Bearer " + token
-        );
-
-        session.send(
-                sendHeaders,
-                new SendMessageRequest("Successful test")
-        );
-
-        MessageChangedEvent event =
-                received.get(5, TimeUnit.SECONDS);
-
-        assertEquals(
-                ChatEventType.MESSAGE_CREATED,
-                event.type()
-        );
-
-        Message message = event.message();
-
-        assertEquals("Successful test", message.getContent());
-        assertEquals(chatId, message.getChatId());
-        assertEquals(user.id(), message.getUserId());
-
-        Long savedUserId = messagesRepository.getUserIDByMessageID(message.getId());
-
-        assertEquals(user.id(), savedUserId);
-
+            assertEquals(data.user().id(), savedUserId);
+        } finally {
+            session.disconnect();
+        }
     }
 
+
     @Test
-    public void editMessage_validRequest_savesMessageAndPublishesEvent() throws ExecutionException, InterruptedException, TimeoutException, SQLException, NoSuchMessageException {
-        Long userId = authorisationRepository.insertNewAuthorisationReturnsUserID("User33", "333");
+    public void editMessage_validRequest_savesMessageAndPublishesEvent()
+            throws Exception {
 
-        User user = new User(userId, "User33", "woman", LocalDate.of(2003, 1, 25));
+        TestData data = createTestData("User33");
 
-        userRepository.insertNewUser(user);
-
-        Long chatId = chatsRepository.insertNewChatReturnsChatID();
-
-        chatMembersRepository.insertNewChatMember(chatId, user.id());
-
-        NewMessage newMessage = new NewMessage(chatId, user.id(), "Message");
-
-        messenger.backend.dtos.Message oldMessage = messagesRepository.insertNewMessageReturnsMessage(newMessage);
-
-        String token = jwtService.generateAccessToken(
-                user.id(),
-                user.username()
+        NewMessage newMessage = new NewMessage(
+                data.chatId(),
+                data.user().id(),
+                "Message"
         );
 
-        StompHeaders connectHeaders = new StompHeaders();
-        connectHeaders.add(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+        messenger.backend.dtos.Message oldMessage =
+                messagesRepository.insertNewMessageReturnsMessage(newMessage);
 
-        String url = "ws://localhost:" + port + "/ws";
+        StompSession session = connect(data.token());
 
-        StompSession session = stompClient.connectAsync(
-                url,
-                new WebSocketHttpHeaders(),
-                connectHeaders,
-                new StompSessionHandlerAdapter() {},
-                new Object[0]
-        ).get(5, TimeUnit.SECONDS);
+        try {
+            CompletableFuture<MessageChangedEvent> received = subscribe(
+                    session,
+                    data.chatId(),
+                    data.token(),
+                    MessageChangedEvent.class
+            );
 
-        CompletableFuture<MessageChangedEvent> received =
-                new CompletableFuture<>();
+            StompHeaders sendHeaders = createSendHeaders(
+                    "/app/chats/" + data.chatId()
+                            + "/messages/" + oldMessage.id() + "/edit",
+                    data.token()
+            );
 
-        StompHeaders subscribeHeaders = new StompHeaders();
+            session.send(
+                    sendHeaders,
+                    new EditMessageRequest("Successful test")
+            );
 
-        subscribeHeaders.setDestination(
-                "/topic/chats/" + chatId + "/events"
-        );
+            MessageChangedEvent event = received.get(5, TimeUnit.SECONDS);
 
-        subscribeHeaders.add(
-                HttpHeaders.AUTHORIZATION,
-                "Bearer " + token
-        );
+            assertEquals(ChatEventType.MESSAGE_UPDATED, event.type());
 
-        session.subscribe(
-                subscribeHeaders,
-                new StompFrameHandler() {
+            Message message = event.message();
 
-                    @Override
-                    public @NotNull Type getPayloadType(@NotNull StompHeaders headers) {
-                        return MessageChangedEvent.class;
-                    }
-
-                    @Override
-                    public void handleFrame(
-                            @NotNull StompHeaders headers,
-                            Object payload) {
-
-                        received.complete(
-                                (MessageChangedEvent) payload
-                        );
-                    }
-                }
-        );
-
-        StompHeaders sendHeaders = new StompHeaders();
-
-        sendHeaders.setDestination(
-                "/app/chats/" + chatId + "/messages/" + oldMessage.id() + "/edit"
-        );
-
-        sendHeaders.add(
-                HttpHeaders.AUTHORIZATION,
-                "Bearer " + token
-        );
-
-        session.send(
-                sendHeaders,
-                new EditMessageRequest("Successful test")
-        );
-
-        MessageChangedEvent event =
-                received.get(5, TimeUnit.SECONDS);
-
-        assertEquals(
-                ChatEventType.MESSAGE_UPDATED,
-                event.type()
-        );
-
-        Message message = event.message();
-
-        assertEquals("Successful test", message.getContent());
-        assertEquals(chatId, message.getChatId());
-        assertEquals(user.id(), message.getUserId());
-        assertEquals(oldMessage.id(), message.getId());
-        assertNotEquals(oldMessage.content(), message.getContent());
-
+            assertEquals("Successful test", message.getContent());
+            assertEquals(data.chatId(), message.getChatId());
+            assertEquals(data.user().id(), message.getUserId());
+            assertEquals(oldMessage.id(), message.getId());
+            assertNotEquals(oldMessage.content(), message.getContent());
+        } finally {
+            session.disconnect();
+        }
     }
 
-    @Test
-    public void deleteMessage_validRequest_PublishesEvent() throws ExecutionException, InterruptedException, TimeoutException, SQLException, NoSuchMessageException {
-        Long userId = authorisationRepository.insertNewAuthorisationReturnsUserID("User333", "333");
 
-        User user = new User(userId, "User333", "woman", LocalDate.of(2003, 1, 25));
+    @Test
+    public void deleteMessage_validRequest_PublishesEvent()
+            throws Exception {
+
+        TestData data = createTestData("User333");
+
+        NewMessage newMessage = new NewMessage(
+                data.chatId(),
+                data.user().id(),
+                "Message"
+        );
+
+        messenger.backend.dtos.Message oldMessage =
+                messagesRepository.insertNewMessageReturnsMessage(newMessage);
+
+        StompSession session = connect(data.token());
+
+        try {
+            CompletableFuture<MessageDeletedEvent> received = subscribe(
+                    session,
+                    data.chatId(),
+                    data.token(),
+                    MessageDeletedEvent.class
+            );
+
+            StompHeaders sendHeaders = createSendHeaders(
+                    "/app/chats/" + data.chatId()
+                            + "/messages/" + oldMessage.id() + "/delete",
+                    data.token()
+            );
+
+            session.send(
+                    sendHeaders,
+                    new byte[0]
+            );
+
+            MessageDeletedEvent event = received.get(5, TimeUnit.SECONDS);
+
+            assertEquals(ChatEventType.MESSAGE_DELETED, event.type());
+
+            assertEquals(data.chatId(), event.chatId());
+            assertEquals(oldMessage.id(), event.messageId());
+
+            assertThrows(
+                    NoSuchMessageException.class,
+                    () -> messagesRepository.getUserIDByMessageID(oldMessage.id())
+            );
+        } finally {
+            session.disconnect();
+        }
+    }
+
+
+    private TestData createTestData(String username) throws SQLException {
+        Long userId = authorisationRepository
+                .insertNewAuthorisationReturnsUserID(username, "333");
+
+        User user = new User(
+                userId,
+                username,
+                "woman",
+                LocalDate.of(2003, 1, 25)
+        );
 
         userRepository.insertNewUser(user);
 
@@ -416,30 +369,38 @@ class WebSocketIntegrationTest {
 
         chatMembersRepository.insertNewChatMember(chatId, user.id());
 
-        NewMessage newMessage = new NewMessage(chatId, user.id(), "Message");
-
-        messenger.backend.dtos.Message oldMessage = messagesRepository.insertNewMessageReturnsMessage(newMessage);
-
         String token = jwtService.generateAccessToken(
                 user.id(),
                 user.username()
         );
 
+        return new TestData(user, chatId, token);
+    }
+
+
+    private StompSession connect(String token) throws Exception {
         StompHeaders connectHeaders = new StompHeaders();
         connectHeaders.add(HttpHeaders.AUTHORIZATION, "Bearer " + token);
 
         String url = "ws://localhost:" + port + "/ws";
 
-        StompSession session = stompClient.connectAsync(
+        return stompClient.connectAsync(
                 url,
                 new WebSocketHttpHeaders(),
                 connectHeaders,
                 new StompSessionHandlerAdapter() {},
                 new Object[0]
         ).get(5, TimeUnit.SECONDS);
+    }
 
-        CompletableFuture<MessageDeletedEvent> received =
-                new CompletableFuture<>();
+
+    private <T> CompletableFuture<T> subscribe(
+            StompSession session,
+            Long chatId,
+            String token,
+            Class<T> eventClass
+    ) {
+        CompletableFuture<T> received = new CompletableFuture<>();
 
         StompHeaders subscribeHeaders = new StompHeaders();
 
@@ -457,54 +418,33 @@ class WebSocketIntegrationTest {
                 new StompFrameHandler() {
 
                     @Override
-                    public @NotNull Type getPayloadType(@NotNull StompHeaders headers) {
-                        return MessageDeletedEvent.class;
+                    public @NotNull Type getPayloadType(
+                            @NotNull StompHeaders headers
+                    ) {
+                        return eventClass;
                     }
 
                     @Override
                     public void handleFrame(
                             @NotNull StompHeaders headers,
-                            Object payload) {
-
-                        received.complete(
-                                (MessageDeletedEvent) payload
-                        );
+                            Object payload
+                    ) {
+                        received.complete(eventClass.cast(payload));
                     }
                 }
         );
 
-        StompHeaders sendHeaders = new StompHeaders();
+        return received;
+    }
 
-        sendHeaders.setDestination(
-                "/app/chats/" + chatId + "/messages/" + oldMessage.id() + "/delete"
-        );
 
-        sendHeaders.add(
-                HttpHeaders.AUTHORIZATION,
-                "Bearer " + token
-        );
+    private StompHeaders createSendHeaders(String destination, String token) {
+        StompHeaders headers = new StompHeaders();
 
-        session.send(
-                sendHeaders,
-                new byte[0]
-        );
+        headers.setDestination(destination);
+        headers.add(HttpHeaders.AUTHORIZATION, "Bearer " + token);
 
-        MessageDeletedEvent event =
-                received.get(5, TimeUnit.SECONDS);
-
-        assertEquals(
-                ChatEventType.MESSAGE_DELETED,
-                event.type()
-        );
-
-        assertEquals(chatId, event.chatId());
-        assertEquals(oldMessage.id(), event.messageId());
-
-        assertThrows(
-                NoSuchMessageException.class,
-                () -> messagesRepository.getUserIDByMessageID(oldMessage.id())
-        );
-
+        return headers;
     }
 
 }
