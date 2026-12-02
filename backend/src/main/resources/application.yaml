@@ -8,3 +8,9 @@ spring:
 
 jwt:
   secret: ${JWT_SECRET:S0gGkYhpg1yyIavEO/lk6xbjnEL7IJ1uVHtwQG8BqAw=}
+
+
+safe-browsing:
+  api-key: ${GOOGLE_SAFE_BROWSING_API_KEY:}
+  connect-timeout: 2s
+  request-timeout: 5s

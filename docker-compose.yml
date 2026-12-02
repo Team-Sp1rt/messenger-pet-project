@@ -22,6 +22,7 @@ services:
       DB_HOST: postgres
       DB_PORT: 5432
       JWT_SECRET: ${JWT_SECRET}
+      GOOGLE_SAFE_BROWSING_API_KEY: ${GOOGLE_SAFE_BROWSING_API_KEY:-}
 
   postgres:
     image: postgres:16

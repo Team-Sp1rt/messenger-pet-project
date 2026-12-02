@@ -4,7 +4,6 @@ import messenger.backend.dtos.ChatEventType;
 import messenger.backend.dtos.MessageDto;
 import messenger.backend.dtos.MessageChangedEvent;
 import messenger.backend.dtos.MessageDeletedEvent;
-import messenger.backend.generated.model.Message;
 import messenger.backend.mappers.MessageMapper;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Component;
