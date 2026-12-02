@@ -21,7 +21,7 @@ services:
     environment:
       DB_HOST: postgres
       DB_PORT: 5432
-      JWT_SECRET: ${JWT_SECRET}
+      JWT_SECRET: ${JWT_SECRET:-S0gGkYhpg1yyIavEO/lk6xbjnEL7IJ1uVHtwQG8BqAw=}
       GOOGLE_SAFE_BROWSING_API_KEY: ${GOOGLE_SAFE_BROWSING_API_KEY:-}
 
   postgres:
