@@ -1,0 +1,7 @@
+{
+  "status": "THREAT_FOUND",
+  "threatTypes": [
+    "MALWARE",
+    "SOCIAL_ENGINEERING"
+  ]
+}

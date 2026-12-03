@@ -1,0 +1,5 @@
+{
+  "error": "LINK_CHECK_UNAVAILABLE",
+  "message": "Link safety check is temporarily unavailable",
+  "status": 503
+}
