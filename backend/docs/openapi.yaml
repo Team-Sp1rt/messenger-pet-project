@@ -10,7 +10,8 @@ info:
     пользователями.
 
     HTTP API используется для поиска
-    пользователей, работы с чатами и загрузки истории сообщений.
+    пользователей, работы с чатами, загрузки истории сообщений
+    и проверки ссылок на известные угрозы.
 
 servers:
   - url: http://localhost:8080
@@ -21,6 +22,8 @@ tags:
     description: Поиск пользователей
   - name: Chats
     description: Личные чаты и история сообщений
+  - name: Links
+    description: Проверка ссылок на известные угрозы
 
 security:
   - bearerAuth: []
@@ -156,6 +159,52 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           description: Чат не найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/links/check:
+    post:
+      tags:
+        - Links
+      summary: Проверить ссылку на известные угрозы
+      description: |
+        Принимает одну валидную абсолютную HTTP/HTTPS-ссылку
+        и проверяет её через Google Safe Browsing.
+
+        Отсутствие найденных угроз не гарантирует безопасность ссылки.
+      operationId: checkLink
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckLinkRequest'
+      responses:
+        '200':
+          description: Проверка выполнена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckLinkResponse'
+              examples:
+                noThreatsFound:
+                  summary: Известные угрозы не обнаружены
+                  value:
+                    status: NO_THREATS_FOUND
+                    threatTypes: []
+                threatFound:
+                  summary: Обнаружены известные угрозы
+                  value:
+                    status: THREAT_FOUND
+                    threatTypes:
+                      - MALWARE
+                      - SOCIAL_ENGINEERING
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          description: Проверка ссылки временно недоступна
           content:
             application/json:
               schema:
@@ -335,6 +384,47 @@ components:
             - type: 'null'
           description: ID для следующей страницы или null, если сообщений больше нет
           example: 730
+
+    CheckLinkRequest:
+      type: object
+      required:
+        - url
+      properties:
+        url:
+          type: string
+          description: Валидная абсолютная HTTP/HTTPS-ссылка
+          example: https://example.com/page
+
+    CheckLinkResponse:
+      type: object
+      required:
+        - status
+        - threatTypes
+      properties:
+        status:
+          type: string
+          enum:
+            - NO_THREATS_FOUND
+            - THREAT_FOUND
+          description: |
+            NO_THREATS_FOUND — известные угрозы не обнаружены.
+            THREAT_FOUND — обнаружена известная угроза.
+          example: THREAT_FOUND
+        threatTypes:
+          type: array
+          uniqueItems: true
+          description: |
+            Типы найденных угроз.
+            При NO_THREATS_FOUND массив пустой,
+            при THREAT_FOUND содержит хотя бы один элемент.
+
+            Известные значения: MALWARE, SOCIAL_ENGINEERING,
+            UNWANTED_SOFTWARE, POTENTIALLY_HARMFUL_APPLICATION.
+            Возможны новые значения.
+          items:
+            type: string
+          example:
+            - MALWARE
 
     ErrorResponse:
       type: object
