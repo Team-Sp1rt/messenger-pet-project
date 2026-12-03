@@ -11,7 +11,7 @@ public class DatabaseException extends AppException {
         super("DATABASE_ERROR", HttpStatus.INTERNAL_SERVER_ERROR, message, cause);
     }
 
-    protected DatabaseException(String errorCode, HttpStatus status, String message) {
+    public DatabaseException(String errorCode, HttpStatus status, String message) {
         super(errorCode, status, message);
     }
     public DatabaseException(String errorCode, HttpStatus status, String message, Throwable cause) {

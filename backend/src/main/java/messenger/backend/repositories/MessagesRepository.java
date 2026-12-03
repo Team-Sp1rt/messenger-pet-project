@@ -154,9 +154,9 @@ public class MessagesRepository {
 
     public MessageDto getMessageById(Long messageId) throws SQLException, NoSuchMessageException {
         String sql = """
-        SELECT *
-        FROM messages
-        WHERE id = ?;
+            SELECT *
+            FROM messages
+            WHERE id = ?;
         """;
 
         Connection connection = DataSourceUtils.getConnection(dataSource);

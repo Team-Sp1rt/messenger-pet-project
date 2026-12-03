@@ -153,6 +153,8 @@ class ChatServiceTest {
 
         when(messagesRepository.getNMessagesInTheChatBeforeMessageWithID(limit + 1, chatId, newestMessage.id()))
                 .thenReturn(List.of(middleMessage, oldestMessage));
+        when(messagesRepository.getMessageById(beforeId))
+                .thenReturn(newestMessage);
 
         MessagePage result = chatService.getChatMessages(chatId, beforeId, limit);
 
