@@ -7,7 +7,7 @@ spring:
     password: ${DB_PASSWORD:messenger}
 
 jwt:
-  secret: ${JWT_SECRET}
+  secret: ${JWT_SECRET:qGkJ1mZ5WwzPcHYOA70g98Eh5GCiStkT/OILRaTnkkQ=}
 
 safe-browsing:
   api-key: ${GOOGLE_SAFE_BROWSING_API_KEY:}

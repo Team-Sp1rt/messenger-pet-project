@@ -109,14 +109,12 @@ public class MessagesRepositoryIntegrationTest {
     }
 
     @Test
-    void getNMessagesInTheChatBeforeMessage_ReturnsCorrectMessagesList()
+    void getNMessagesInTheChatBeforeMessageWithID_ReturnsCorrectMessagesList()
             throws SQLException {
         List<Long> ids = givenFilledAllTablesReturnsListOfIDs();
 
-        List<MessageDto> messagesList = messagesRepository.getNMessagesInTheChatBeforeMessage(
-                10, ids.get(FIRST_CHAT),
-                new MessageDto(null, null, null, null, Timestamp.from(Instant.now()))
-                );
+        List<MessageDto> messagesList = messagesRepository.getNMessagesInTheChatBeforeMessageWithID(
+                10, ids.get(FIRST_CHAT), 3L);
 
         thenMessagesListShouldBeCorrect(messagesList, ids);
     }
