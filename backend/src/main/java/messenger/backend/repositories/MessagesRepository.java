@@ -86,7 +86,7 @@ public class MessagesRepository {
         String sql = """
             SELECT * FROM messages
             WHERE chat_id = ?
-            ORDER BY created_at DESC, id DESC
+            ORDER BY id DESC
             LIMIT ?;
             """;
 
@@ -103,23 +103,18 @@ public class MessagesRepository {
         }
     }
 
-    public List<MessageDto> getNMessagesInTheChatBeforeMessageWithID(Integer n, Long chatID, Long messageID) throws SQLException, NoSuchMessageException {
-        MessageDto message = getMessageById(messageID);
-        return getNMessagesInTheChatBeforeMessage(n, chatID, message);
-    }
-
-    public List<MessageDto> getNMessagesInTheChatBeforeMessage(Integer n, Long chatID, MessageDto message) throws SQLException {
+    public List<MessageDto> getNMessagesInTheChatBeforeMessageWithID(Integer n, Long chatID, Long messageID) throws SQLException {
         String sql = """
             SELECT * FROM messages
-            WHERE chat_id = ? AND created_at < ?
-            ORDER BY created_at DESC, id DESC
+            WHERE chat_id = ? AND id < ?
+            ORDER BY id DESC
             LIMIT ?;
             """;
 
         Connection connection = DataSourceUtils.getConnection(dataSource);
         try (PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
             preparedStatement.setLong(1, chatID);
-            preparedStatement.setObject(2, message.createdAt());
+            preparedStatement.setObject(2, messageID);
             preparedStatement.setInt(3, n);
 
             try (ResultSet resultSet = preparedStatement.executeQuery()) {

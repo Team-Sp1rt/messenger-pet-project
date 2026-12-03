@@ -94,11 +94,6 @@ public class ChatService {
             }
         } catch (SQLException e) {
             throw new DatabaseException("GetChatMessages failed due to SQLException: " + e.getMessage(), e);
-        } catch (NoSuchMessageException e) {
-            throw new DatabaseException(
-                    "NO_SUCH_MESSAGE", HttpStatus.NOT_FOUND,
-                    "GetChatMessages failed due to NoSuchMessageException: " + e.getMessage(), e
-            );
         }
 
         boolean hasMore = dbMessages.size() > limit;
