@@ -108,8 +108,9 @@ public class WebsocketServiceTest {
         verify(messagesRepository, never())
                 .insertNewMessageReturnsMessage(any(NewMessage.class));
         verify(chatMembershipService).checkUserInChat(userId, chatId);
-        verify(simpMessagingTemplate, never())
-                .convertAndSend(any(), any(MessageChangedEvent.class));
+
+        verify(messagePublisher, never())
+                .publishCreated(any());
 
     }
 
@@ -205,7 +206,7 @@ public class WebsocketServiceTest {
                 .editMessageReturnsMessage(any(), any());
 
         verify(messagePublisher, never())
-                .publishCreated(any());
+                .publishUpdated(any());
 
     }
 
@@ -230,7 +231,7 @@ public class WebsocketServiceTest {
                 .editMessageReturnsMessage(messageId, content);
 
         verify(messagePublisher, never())
-                .publishCreated(any());
+                .publishUpdated(any());
 
     }
 
@@ -297,7 +298,7 @@ public class WebsocketServiceTest {
                 .deleteMessage(any());
 
         verify(messagePublisher, never())
-                .publishCreated(any());
+                .publishDeleted(any(), any());
 
     }
 
@@ -323,7 +324,7 @@ public class WebsocketServiceTest {
                 .deleteMessage(messageId);
 
         verify(messagePublisher, never())
-                .publishCreated(any());
+                .publishDeleted(any(), any());
 
     }
 
