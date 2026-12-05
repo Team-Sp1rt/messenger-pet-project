@@ -29,7 +29,7 @@ const folders: Folder[] = [
 function ChatsPage() {
     const { token, userId: currentUserId, logout } = useAuth();
 
-    const { chats, chatIds, setLastMessage, findChatIdByMember, createChatWithUser, applyMessageEdited, reloadChats } = useChats({ currentUserId });
+    const { chats, chatIds, setLastMessage, findChatIdByMember, createChatWithUser, addChatFromEvent, applyMessageEdited, reloadChats } = useChats({ currentUserId });
     const { messagesByChat, loadHistory, loadOlderMessages,
         hasMoreHistory, isLoadingOlder, appendMessage, replaceMessage, removeMessage } = useChatMessages(currentUserId);
     const { query, setQuery, results, isSearching, reset } = useUserSearch(currentUserId);
@@ -65,6 +65,7 @@ function ChatsPage() {
         token,
         chatIds,
         onEvent: handleChatEvent,
+        onChatCreated: addChatFromEvent,
         onCommandError: (error) => notifyInfo(friendlyErrorMessage(error.code)),
         onFatalError: (message, isAuthError) => {
             notifyError(isAuthError ? 'Session expired; please log in again' : `Connection lost: ${message}`);

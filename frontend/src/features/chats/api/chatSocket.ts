@@ -1,5 +1,9 @@
 import { subscribeTopic, publishCommand } from '../../../shared/api/stompClient'
-import type { ChatEvent, WebSocketErrorPayload } from '../typesWs'
+import type { ChatCreatedEvent, ChatEvent, WebSocketErrorPayload } from '../typesWs'
+
+export function subscribeChatCreated(token: string, onChatCreated: (event: ChatCreatedEvent) => void) {
+    return subscribeTopic('/user/queue/chats', token, onChatCreated);
+}
 
 export function subscribeChatEvents(chatId: number, token: string, onEvent: (event: ChatEvent) => void) {
     return subscribeTopic(`/topic/chats/${chatId}/events`, token, onEvent);

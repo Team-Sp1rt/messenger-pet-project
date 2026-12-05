@@ -1,4 +1,4 @@
-import type { BackendMessage } from "./types"
+import type { BackendMessage, ChatSummaryDto } from "./types"
 
 export interface WSMessageCreatedEvent {
     type: 'MESSAGE_CREATED';
@@ -17,6 +17,11 @@ export interface WSMessageDeletedEvent {
 }
 
 export type ChatEvent = WSMessageCreatedEvent | WSMessageUpdatedEvent | WSMessageDeletedEvent;
+
+export interface ChatCreatedEvent {
+    type: 'CHAT_CREATED';
+    chat: ChatSummaryDto;
+}
 
 export interface WebSocketErrorPayload {
     code: string;

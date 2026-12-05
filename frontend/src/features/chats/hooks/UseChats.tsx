@@ -18,6 +18,30 @@ export function useChats({ currentUserId }: UseChatsParams) {
     const [chats, setChats] = useState<Chat[]>([]);
     const [chatMembers, setChatMembers] = useState<Record<string, number>>({});
 
+    const upsertChat = useCallback((newChat: Chat, memberId: number) => {
+        setChats((prev) => {
+            const exists = prev.some((c) => c.id === newChat.id);
+            if (exists) return prev;
+
+            return sortChats([newChat, ...prev]);
+        });
+        setChatMembers((prev) => ({ ...prev, [newChat.id]: memberId }));
+    }, []);
+
+    const createChatWithUser = async (user: UserSummary) => {
+        const created = await createChatRequest({ memberId: user.id });
+        const newChat = mapNewChat(created, currentUserId);
+
+        upsertChat(newChat, user.id);
+
+        return newChat.id;
+    };
+
+    const addChatFromEvent = useCallback((dto: ChatSummaryDto) => {
+        const other = dto.members.find((m) => m.id !== currentUserId) ?? dto.members[0];
+        upsertChat(mapChatSummary(dto, currentUserId), other.id);
+    }, [currentUserId, upsertChat]);
+
     const applyChats = useCallback((items: ChatSummaryDto[]) => {
         setChats(items.map((dto) => mapChatSummary(dto, currentUserId)));
 
@@ -51,16 +75,6 @@ export function useChats({ currentUserId }: UseChatsParams) {
     const findChatIdByMember = (userId: number) =>
         Object.entries(chatMembers).find(([, memberId]) => memberId === userId)?.[0];
 
-    const createChatWithUser = async (user: UserSummary) => {
-        const created = await createChatRequest({ memberId: user.id });
-        const chatId = String(created.id);
-
-        setChats((prev) => [mapNewChat(created, currentUserId), ...prev]);
-        setChatMembers((prev) => ({ ...prev, [chatId]: user.id }));
-
-        return chatId;
-    };
-
     const setLastMessage = (chatId: string, msg: BackendMessage | null) =>
         setChats((prev) =>
             sortChats(prev.map((c) => (c.id === chatId ? { ...c, ...lastMessageFields(msg) } : c)))
@@ -79,6 +93,7 @@ export function useChats({ currentUserId }: UseChatsParams) {
         chats,
         chatIds,
         chatMembers,
+        addChatFromEvent,
         findChatIdByMember,
         createChatWithUser,
         setLastMessage,
