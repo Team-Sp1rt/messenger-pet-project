@@ -60,3 +60,12 @@ export interface ChatMessageUI {
     time: string;
     isOwn: boolean;
 }
+
+export interface CheckLinkPayload {
+    url: string;
+}
+
+export interface CheckLinkResponseDto {
+    status: 'NO_THREATS_FOUND' | 'THREAT_FOUND';
+    threatTypes: string[];
+}

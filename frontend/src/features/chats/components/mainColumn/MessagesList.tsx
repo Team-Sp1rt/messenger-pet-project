@@ -1,10 +1,11 @@
 import type { ChatMessageUI } from '../../types'
 import styles from '../../styles/ChatWindow.module.scss'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import ContextMenu, { type ContextMenuItem } from './ContextMenu'
 import { Copy, Pencil, Trash2 } from 'lucide-react';
 import DeleteMessageModal from './DeleteMessagesModal';
 import Linkify from "linkify-react";
+import { checkLinkRequest } from "../../api/messages.ts";
 
 interface MessagesListProps {
     chatId: string,
@@ -124,6 +125,31 @@ function MessagesList({ chatId, messages, hasMore, isLoadingOlder, onLoadMore, o
         setContextMenu({ x: e.clientX, y: e.clientY, message });
     };
 
+    const handleLinkClick = async (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+        e.preventDefault();
+
+        const result = await checkLinkRequest({ url: href }).catch(() => null);
+
+        if (!result) {
+            const proceedAnyway = window.confirm(
+                'Не удалось проверить ссылку. Открыть всё равно?'
+            );
+            if (proceedAnyway) {
+                window.open(href, '_blank', 'noopener,noreferrer');
+            }
+            return;
+        }
+
+        if (result.status === 'THREAT_FOUND') {
+            const proceed = window.confirm(
+                `Внимание! Ссылка может быть опасна (${result.threatTypes.join(', ')}). Всё равно перейти?`
+            );
+            if (!proceed) return;
+        }
+
+        window.open(href, '_blank', 'noopener,noreferrer');
+    };
+
     const buildMenuItems = (message: ChatMessageUI): ContextMenuItem[] => {
         const items: ContextMenuItem[] = [];
 
@@ -175,7 +201,19 @@ function MessagesList({ chatId, messages, hasMore, isLoadingOlder, onLoadMore, o
                         onContextMenu={(e) => handleContextMenu(e, message)}
                     >
                         <div className={`${styles.bubble} ${message.isOwn ? styles.bubbleOwn : styles.bubbleOther}`}>
-                            <Linkify options={{ target: '_blank', rel: 'noopener noreferrer', className: message.isOwn ? styles.linkOwn : styles.linkOther }}>
+                            <Linkify options={
+                                {
+                                    target: '_blank',
+                                    rel: 'noopener noreferrer',
+                                    className: message.isOwn ? styles.linkOwn : styles.linkOther,
+                                    attributes: {
+                                        onClick: (e: React.MouseEvent<HTMLAnchorElement>) => {
+                                            const href = (e.target as HTMLAnchorElement).href;
+                                            handleLinkClick(e, href).then();
+                                        }
+                                    }
+                                }
+                            }>
                                 {message.content}
                             </Linkify>
                             <span className={styles.bubbleTime}>{message.time}</span>
